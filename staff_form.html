@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Edit Staff – Intelligent Attendance System{% endblock %}
+{% block content %}
+{% include '_navbar.html' %}
+
+<section class="page-section">
+    <div class="page-header">
+        <h1>Edit Staff: {{ staff_member.full_name }}</h1>
+        <a href="{{ url_for('staff') }}" class="btn-outline">← Back to Staff</a>
+    </div>
+
+    <div class="form-card">
+        <form method="POST" novalidate>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="full_name">Full Name <span class="req">*</span></label>
+                    <input type="text" id="full_name" name="full_name"
+                           value="{{ staff_member.full_name }}" required>
+                </div>
+                <div class="form-group">
+                    <label>Username</label>
+                    <input type="text" value="{{ staff_member.username }}" disabled>
+                    <small>Username cannot be changed</small>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" name="email" value="{{ staff_member.email or '' }}">
+                </div>
+                <div class="form-group">
+                    <label for="phone">Phone</label>
+                    <input type="text" id="phone" name="phone" value="{{ staff_member.phone or '' }}">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Assigned Courses</label>
+                <div class="checkbox-grid">
+                    {% for course in all_courses %}
+                    <label class="checkbox-item">
+                        <input type="checkbox" name="course_ids" value="{{ course.id }}"
+                               {% if course.id in assigned_ids %}checked{% endif %}>
+                        <span>{{ course.course_name }} <small>({{ course.course_code }})</small></span>
+                    </label>
+                    {% endfor %}
+                </div>
+                {% if not all_courses %}
+                <p class="hint">No courses available. <a href="{{ url_for('add_course_route') }}">Add a course first.</a></p>
+                {% endif %}
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn-primary">Save Changes</button>
+                <a href="{{ url_for('staff') }}" class="btn-outline">Cancel</a>
+            </div>
+        </form>
+    </div>
+</section>
+{% endblock %}

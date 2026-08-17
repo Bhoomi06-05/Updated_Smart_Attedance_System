@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ action }} Course – Intelligent Attendance System{% endblock %}
+{% block content %}
+{% include '_navbar.html' %}
+
+<section class="page-section">
+    <div class="page-header">
+        <h1>{{ action }} Course</h1>
+        <a href="{{ url_for('courses') }}" class="btn-outline">← Back to Courses</a>
+    </div>
+
+    <div class="form-card">
+        <form method="POST" novalidate>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="course_code">Course Code <span class="req">*</span></label>
+                    <input type="text" id="course_code" name="course_code"
+                           value="{{ course.course_code if course else '' }}"
+                           placeholder="e.g. DS101" required maxlength="50">
+                    <small>Will be auto-uppercased</small>
+                </div>
+                <div class="form-group">
+                    <label for="course_name">Course Name <span class="req">*</span></label>
+                    <input type="text" id="course_name" name="course_name"
+                           value="{{ course.course_name if course else '' }}"
+                           placeholder="e.g. Data Science" required maxlength="150">
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="description">Description</label>
+                <textarea id="description" name="description" rows="3"
+                          placeholder="Brief description of the course...">{{ course.description if course else '' }}</textarea>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn-primary">{{ action }} Course</button>
+                <a href="{{ url_for('courses') }}" class="btn-outline">Cancel</a>
+            </div>
+        </form>
+    </div>
+</section>
+{% endblock %}

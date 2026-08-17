@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Student Detail – Intelligent Attendance System{% endblock %}
+{% block content %}
+{% include '_navbar.html' %}
+
+<section class="page-section">
+    <div class="page-header">
+        <h1>{{ student.full_name }}</h1>
+        <div>
+            <a href="{{ url_for('edit_student', student_db_id=student.id) }}" class="btn-outline">Edit</a>
+            <a href="{{ url_for('students') }}" class="btn-outline">← Back</a>
+        </div>
+    </div>
+
+    <div class="detail-grid">
+        <!-- Student Info Card -->
+        <div class="dashboard-card">
+            <h3>Student Information</h3>
+            <table class="info-table">
+                <tr><td class="info-label">Student ID</td><td><span class="badge badge-blue">{{ student.student_id }}</span></td></tr>
+                <tr><td class="info-label">Roll Number</td><td>{{ student.roll_number }}</td></tr>
+                <tr><td class="info-label">Course</td><td>{{ student.course_name }} ({{ student.course_code }})</td></tr>
+                <tr><td class="info-label">Email</td><td>{{ student.email or '—' }}</td></tr>
+                <tr><td class="info-label">Phone</td><td>{{ student.phone or '—' }}</td></tr>
+                <tr><td class="info-label">Face Status</td>
+                    <td>{% if student.face_registered %}<span class="badge badge-green">✓ Registered</span>{% else %}<span class="badge badge-grey">Not Registered</span>{% endif %}</td>
+                </tr>
+                <tr><td class="info-label">Enrolled On</td><td>{{ student.created_at.strftime('%d %b %Y') if student.created_at else '—' }}</td></tr>
+            </table>
+            {% if not student.face_registered %}
+            <div style="margin-top:16px">
+                <a href="{{ url_for('register_face') }}?student_id={{ student.id }}" class="btn-primary">📷 Register Face Now</a>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Attendance Summary -->
+        <div class="dashboard-card">
+            <h3>Attendance Summary</h3>
+            <div class="dashboard-stats" style="grid-template-columns: repeat(2,1fr); margin-bottom:20px">
+                <div class="stat-card">
+                    <span class="stat-label">Total Sessions</span>
+                    <span class="stat-value">{{ summary.total }}</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">Present</span>
+                    <span class="stat-value stat-green">{{ summary.present }}</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">Absent</span>
+                    <span class="stat-value stat-red">{{ summary.absent }}</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">Attendance %</span>
+                    <span class="stat-value stat-amber">{{ summary.percentage }}%</span>
+                </div>
+            </div>
+            <!-- Progress bar -->
+            <div class="progress-bar-wrap">
+                <div class="progress-bar-fill" style="width:{{ summary.percentage }}%"></div>
+            </div>
+            <p style="text-align:center; font-size:13px; color:#64748b; margin-top:8px">
+                {{ summary.present }} present out of {{ summary.total }} sessions
+            </p>
+        </div>
+    </div>
+
+    <!-- Attendance Records -->
+    <div class="dashboard-card" style="margin-top:20px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+            <h3>Attendance Records</h3>
+            <a href="{{ url_for('attendance_report', student_id=student.id) }}" class="btn-sm btn-outline">View Full Report</a>
+        </div>
+        {% if records %}
+        <table class="data-table">
+            <thead>
+                <tr><th>Date</th><th>Time</th><th>Course</th><th>Status</th><th>Confidence</th></tr>
+            </thead>
+            <tbody>
+                {% for r in records[:20] %}
+                <tr>
+                    <td>{{ r.attendance_date }}</td>
+                    <td>{{ r.attendance_time }}</td>
+                    <td>{{ r.course_name }}</td>
+                    <td><span class="badge badge-{{ 'green' if r.status == 'Present' else 'red' }}">{{ r.status }}</span></td>
+                    <td>{{ '%.1f'|format(r.confidence) if r.confidence else '—' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="table-empty">No attendance records yet.</p>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

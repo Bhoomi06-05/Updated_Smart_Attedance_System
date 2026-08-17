@@ -1,0 +1,36 @@
+<nav class="navbar">
+    <div class="nav-brand">
+        <svg class="brand-icon" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <linearGradient id="logoBlueNav" x1="0" y1="0" x2="80" y2="80">
+                    <stop offset="0%" stop-color="#3b82f6"/>
+                    <stop offset="100%" stop-color="#1e3a8a"/>
+                </linearGradient>
+            </defs>
+            <circle cx="38" cy="38" r="34" fill="none" stroke="url(#logoBlueNav)" stroke-width="5"/>
+            <path d="M20 14 H14 V20" fill="none" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+            <path d="M56 14 H62 V20" fill="none" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+            <path d="M20 56 H14 V50" fill="none" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="38" cy="30" r="9" fill="url(#logoBlueNav)"/>
+            <path d="M21 54 q17 -17 34 0 z" fill="url(#logoBlueNav)"/>
+            <circle cx="62" cy="56" r="15" fill="url(#logoBlueNav)"/>
+            <path d="M55 56 L61 62 L70 51" fill="none" stroke="white" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>INTELLIGENT ATTENDANCE SYSTEM</span>
+    </div>
+    <ul class="nav-links">
+        <li><a href="{{ url_for('index') }}">Home</a></li>
+        <li><a href="{{ url_for('dashboard') }}">Dashboard</a></li>
+        <li><a href="{{ url_for('courses') }}">Courses</a></li>
+        <li><a href="{{ url_for('students') }}">Students</a></li>
+        {% if session.role == 'admin' %}
+        <li><a href="{{ url_for('staff') }}">Staff</a></li>
+        {% endif %}
+        <li><a href="{{ url_for('mark_attendance_page') }}">Attendance</a></li>
+        <li><a href="{{ url_for('attendance_report') }}">Reports</a></li>
+        <li class="nav-user">
+            <span class="nav-username">{{ session.full_name or session.username }}</span>
+            <a href="{{ url_for('logout') }}" class="nav-logout">Logout</a>
+        </li>
+    </ul>
+</nav>

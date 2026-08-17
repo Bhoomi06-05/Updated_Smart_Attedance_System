@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Attendance Report – Intelligent Attendance System{% endblock %}
+{% block content %}
+{% include '_navbar.html' %}
+
+<section class="page-section">
+    <div class="page-header">
+        <h1>Attendance Reports</h1>
+        <a href="{{ request.full_path if '?' in request.full_path else request.path ~ '?' }}&export=csv" class="btn-primary">
+            📥 Export CSV
+        </a>
+    </div>
+
+    <!-- Filter Card -->
+    <div class="form-card filter-card">
+        <form method="GET" action="{{ url_for('attendance_report') }}" class="report-filters-form">
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="course_id">Course</label>
+                    <select name="course_id" id="course_id">
+                        <option value="">All Courses</option>
+                        {% for c in courses %}
+                        <option value="{{ c.id }}" {% if course_id == c.id %}selected{% endif %}>
+                            {{ c.course_name }} ({{ c.course_code }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="student_id">Student</label>
+                    <select name="student_id" id="student_id">
+                        <option value="">All Students</option>
+                        {% for s in students %}
+                        <option value="{{ s.id }}" {% if student_id == s.id %}selected{% endif %}>
+                            {{ s.full_name }} ({{ s.roll_number }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="status">Status</label>
+                    <select name="status" id="status">
+                        <option value="">All Statuses</option>
+                        <option value="Present" {% if status == 'Present' %}selected{% endif %}>Present</option>
+                        <option value="Absent" {% if status == 'Absent' %}selected{% endif %}>Absent</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="start_date">Start Date</label>
+                    <input type="date" id="start_date" name="start_date" value="{{ start_date or '' }}">
+                </div>
+                <div class="form-group">
+                    <label for="end_date">End Date</label>
+                    <input type="date" id="end_date" name="end_date" value="{{ end_date or '' }}">
+                </div>
+                <div class="form-group filter-actions-cell">
+                    <label>&nbsp;</label>
+                    <div style="display:flex;gap:8px">
+                        <button type="submit" class="btn-primary" style="flex:1">Filter</button>
+                        <a href="{{ url_for('attendance_report') }}" class="btn-outline" style="text-align:center">Reset</a>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- Attendance Table -->
+    {% if records %}
+    <div class="table-card" style="margin-top:20px">
+        <p class="table-count">Found {{ records|length }} record(s)</p>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Student Name</th>
+                    <th>Roll Number</th>
+                    <th>Course</th>
+                    <th>Date</th>
+                    <th>Time</th>
+                    <th>Status</th>
+                    <th>Confidence</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in records %}
+                <tr>
+                    <td>{{ loop.index }}</td>
+                    <td>
+                        <a href="{{ url_for('student_detail', student_db_id=r.student_id) }}" class="link-primary">
+                            <strong>{{ r.full_name }}</strong>
+                        </a>
+                    </td>
+                    <td>{{ r.roll_number }}</td>
+                    <td>{{ r.course_name }}</td>
+                    <td>{{ r.attendance_date }}</td>
+                    <td>{{ r.attendance_time }}</td>
+                    <td><span class="badge badge-{{ 'green' if r.status == 'Present' else 'red' }}">{{ r.status }}</span></td>
+                    <td>{{ '%.1f'|format(r.confidence) if r.confidence else '—' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <p>No attendance records match your filter criteria.</p>
+        <a href="{{ url_for('attendance_report') }}" class="btn-outline">Clear Filters</a>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Student Report: {{ student.full_name }} – Intelligent Attendance System{% endblock %}
+{% block content %}
+{% include '_navbar.html' %}
+
+<section class="page-section">
+    <div class="page-header">
+        <h1>Attendance Report: {{ student.full_name }}</h1>
+        <div>
+            <a href="{{ url_for('student_detail', student_db_id=student.id) }}" class="btn-outline">Student Profile</a>
+            <a href="{{ url_for('attendance_report') }}" class="btn-outline">← All Reports</a>
+        </div>
+    </div>
+
+    <!-- Student Attendance Summary Cards -->
+    <div class="dashboard-stats" style="margin-bottom:24px">
+        <div class="stat-card">
+            <span class="stat-label">Course</span>
+            <span class="stat-value" style="font-size:20px">{{ student.course_name }}</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Total Classes</span>
+            <span class="stat-value">{{ summary.total }}</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Classes Attended</span>
+            <span class="stat-value stat-green">{{ summary.present }}</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Attendance Percentage</span>
+            <span class="stat-value stat-amber">{{ summary.percentage }}%</span>
+        </div>
+    </div>
+
+    <!-- Progress Bar -->
+    <div class="dashboard-card" style="margin-bottom:24px">
+        <h3>Attendance Rate</h3>
+        <div class="progress-bar-wrap" style="height:14px;margin-top:12px">
+            <div class="progress-bar-fill" style="width:{{ summary.percentage }}%"></div>
+        </div>
+        <p style="text-align:right;font-size:13px;color:#64748b;margin-top:6px">
+            {{ summary.present }} / {{ summary.total }} classes attended ({{ summary.percentage }}%)
+        </p>
+    </div>
+
+    <!-- Records Table -->
+    <div class="table-card">
+        <h3>Session History</h3>
+        {% if records %}
+        <table class="data-table" style="margin-top:12px">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Date</th>
+                    <th>Time</th>
+                    <th>Course</th>
+                    <th>Status</th>
+                    <th>Confidence</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in records %}
+                <tr>
+                    <td>{{ loop.index }}</td>
+                    <td>{{ r.attendance_date }}</td>
+                    <td>{{ r.attendance_time }}</td>
+                    <td>{{ r.course_name }}</td>
+                    <td><span class="badge badge-{{ 'green' if r.status == 'Present' else 'red' }}">{{ r.status }}</span></td>
+                    <td>{{ '%.1f'|format(r.confidence) if r.confidence else '—' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">
+            <p>No attendance records found for this student.</p>
+        </div>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,521 @@
+{% extends "base.html" %}
+{% block title %}{{ action }} Student – Intelligent Attendance System{% endblock %}
+{% block content %}
+{% if not is_public and session.user_id %}
+    {% include '_navbar.html' %}
+{% else %}
+    <nav class="navbar">
+        <div class="nav-brand">
+            <svg class="brand-icon" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <linearGradient id="logoBlueStd" x1="0" y1="0" x2="80" y2="80">
+                        <stop offset="0%" stop-color="#3b82f6"/>
+                        <stop offset="100%" stop-color="#1e3a8a"/>
+                    </linearGradient>
+                </defs>
+                <circle cx="38" cy="38" r="34" fill="none" stroke="url(#logoBlueStd)" stroke-width="5"/>
+                <path d="M20 14 H14 V20" fill="none" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+                <path d="M56 14 H62 V20" fill="none" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+                <path d="M20 56 H14 V50" fill="none" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+                <circle cx="38" cy="30" r="9" fill="url(#logoBlueStd)"/>
+                <path d="M21 54 q17 -17 34 0 z" fill="url(#logoBlueStd)"/>
+                <circle cx="62" cy="56" r="15" fill="url(#logoBlueStd)"/>
+                <path d="M55 56 L61 62 L70 51" fill="none" stroke="white" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>INTELLIGENT ATTENDANCE SYSTEM</span>
+        </div>
+        <ul class="nav-links">
+            <li><a href="{{ url_for('index') }}">Home</a></li>
+            <li><a href="{{ url_for('register_student_route') }}" class="active">Register Student</a></li>
+            <li><a href="{{ url_for('login') }}">Login</a></li>
+        </ul>
+    </nav>
+{% endif %}
+
+<section class="page-section">
+    <div class="page-header">
+        <h1>{{ action }} Student</h1>
+        {% if is_public %}
+        <a href="{{ url_for('login') }}" class="btn-outline">← Back to Login</a>
+        {% else %}
+        <a href="{{ url_for('students') }}" class="btn-outline">← Back to Students</a>
+        {% endif %}
+    </div>
+
+    <div class="form-card" style="max-width:900px;margin:0 auto">
+        <form id="studentForm" method="POST" novalidate onsubmit="handleFormSubmit(event)">
+            <h3 style="margin-bottom:16px;color:#1e293b;border-bottom:2px solid #e2e8f0;padding-bottom:8px">
+                1. Student Details
+            </h3>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="full_name">Full Name <span class="req">*</span></label>
+                    <input type="text" id="full_name" name="full_name"
+                           value="{{ student.full_name if student else '' }}"
+                           placeholder="e.g. Rahul Sharma" required>
+                </div>
+                <div class="form-group">
+                    <label for="student_id">Student ID / Unique Code <span class="req">*</span></label>
+                    <input type="text" id="student_id" name="student_id"
+                           value="{{ student.student_id if student else '' }}"
+                           placeholder="e.g. STU2024001"
+                           {% if action == 'Edit' %}readonly{% else %}required{% endif %}>
+                    {% if action != 'Edit' %}<small style="color:#64748b">Must be unique across all students</small>{% endif %}
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="roll_number">Roll Number <span class="req">*</span></label>
+                    <input type="text" id="roll_number" name="roll_number"
+                           value="{{ student.roll_number if student else '' }}"
+                           placeholder="e.g. CS101" required>
+                </div>
+                <div class="form-group">
+                    <label for="course_id">Course <span class="req">*</span></label>
+                    <select id="course_id" name="course_id" required>
+                        <option value="">— Select Course —</option>
+                        {% for course in courses %}
+                        <option value="{{ course.id }}"
+                            {% if student and student.course_id == course.id %}selected{% endif %}>
+                            {{ course.course_name }} ({{ course.course_code }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="email">Email Address</label>
+                    <input type="email" id="email" name="email"
+                           value="{{ student.email if student else '' }}"
+                           placeholder="e.g. rahul@example.com">
+                </div>
+                <div class="form-group">
+                    <label for="phone">Phone Number</label>
+                    <input type="text" id="phone" name="phone"
+                           value="{{ student.phone if student else '' }}"
+                           placeholder="e.g. +91 98765 43210">
+                </div>
+            </div>
+
+            {% if action != 'Edit' %}
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="password">Password <span class="req">*</span></label>
+                    <div style="position:relative;">
+                        <input type="password" id="password" name="password"
+                               placeholder="Create a password (min 6 chars)"
+                               minlength="6" required
+                               style="padding-right:44px">
+                        <button type="button" onclick="togglePwd('password','eyeIcon1')"
+                            style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:18px;color:#64748b">
+                            <span id="eyeIcon1">👁</span>
+                        </button>
+                    </div>
+                    <small style="color:#64748b">Student will use Student ID + this password to login</small>
+                </div>
+                <div class="form-group">
+                    <label for="confirm_password">Confirm Password <span class="req">*</span></label>
+                    <div style="position:relative;">
+                        <input type="password" id="confirm_password" name="confirm_password"
+                               placeholder="Re-enter password"
+                               minlength="6" required
+                               style="padding-right:44px">
+                        <button type="button" onclick="togglePwd('confirm_password','eyeIcon2')"
+                            style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:18px;color:#64748b">
+                            <span id="eyeIcon2">👁</span>
+                        </button>
+                    </div>
+                    <small id="pwdMatchMsg" style="display:none;color:#dc2626">Passwords do not match</small>
+                </div>
+            </div>
+            {% endif %}
+
+            {% if action != 'Edit' %}
+            <!-- 2. Face Registration Section -->
+
+            <div style="margin-top:28px">
+                <h3 style="margin-bottom:8px;color:#1e293b;border-bottom:2px solid #e2e8f0;padding-bottom:8px">
+                    2. Face Registration <span class="req">*</span>
+                </h3>
+                <p class="hint" style="margin-bottom:14px">
+                    A live face scan is required. Open camera, position your face clearly inside the frame, and capture your face data.
+                </p>
+
+                <div id="cameraControls" style="margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+                    <button type="button" id="openCamBtn" onclick="toggleRegistrationCamera()" class="btn-primary">
+                        📷 Open Camera / Scan Face
+                    </button>
+                    <button type="button" id="captureFaceBtn" onclick="startFaceSampling()" class="btn-hero" style="display:none" disabled>
+                        📸 Capture Face
+                    </button>
+                    <span id="faceStatusBadge" class="badge badge-grey">Camera Closed</span>
+                </div>
+
+                <!-- Camera Container -->
+                <div id="camContainerBox" style="display:none;position:relative;background:#0f172a;border-radius:12px;overflow:hidden;min-height:360px;max-width:540px;margin-bottom:16px">
+                    <video id="formWebcam" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;display:block"></video>
+                    <canvas id="formCanvas" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none"></canvas>
+                </div>
+
+                <!-- Live Status Message Box -->
+                <div id="faceFeedbackBox" class="student-info-box" style="display:none;margin-bottom:14px;background:#f8fafc">
+                    <p id="faceFeedbackText" style="margin:0;font-weight:500;color:#334155">
+                        Position face inside camera.
+                    </p>
+                </div>
+
+                <!-- Progress Bar -->
+                <div id="sampleProgressWrap" style="display:none;margin-bottom:14px">
+                    <div class="progress-bar-wrap" style="height:10px">
+                        <div class="progress-bar-fill" id="sampleProgressBar" style="width:0%"></div>
+                    </div>
+                    <p id="sampleProgressText" style="font-size:13px;color:#64748b;margin-top:4px;text-align:center">
+                        0 / 20 samples captured
+                    </p>
+                </div>
+
+                <!-- Success Confirmation Box -->
+                <div id="faceSuccessBox" style="display:none;padding:12px 16px;background:#f0fdf4;border:1.5px solid #86efac;border-radius:8px;margin-bottom:16px">
+                    <div style="display:flex;align-items:center;gap:10px">
+                        <span style="color:#16a34a;font-size:20px;font-weight:bold">✓</span>
+                        <div>
+                            <strong style="color:#15803d">Face captured successfully!</strong>
+                            <p style="margin:0;font-size:13px;color:#166534">Face model will be trained and stored upon submitting.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="form-actions" style="margin-top:24px">
+                <button type="submit" id="submitBtn" class="btn-primary" style="min-width:180px">
+                    {% if action == 'Register' %}Register Student{% else %}{{ action }} Student{% endif %}
+                </button>
+                {% if is_public %}
+                <a href="{{ url_for('login') }}" class="btn-outline">Cancel</a>
+                {% else %}
+                <a href="{{ url_for('students') }}" class="btn-outline">Cancel</a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</section>
+
+<script>
+// ── Password show/hide toggle ──
+function togglePwd(fieldId, iconId) {
+    const input = document.getElementById(fieldId);
+    const icon  = document.getElementById(iconId);
+    if (input.type === 'password') {
+        input.type = 'text';
+        icon.textContent = '🙈';
+    } else {
+        input.type = 'password';
+        icon.textContent = '👁';
+    }
+}
+
+// ── Password match live check ──
+const confirmPwdEl = document.getElementById('confirm_password');
+const pwdMatchMsg  = document.getElementById('pwdMatchMsg');
+if (confirmPwdEl) {
+    confirmPwdEl.addEventListener('input', () => {
+        const pwd = document.getElementById('password').value;
+        if (confirmPwdEl.value && pwd !== confirmPwdEl.value) {
+            pwdMatchMsg.style.display = 'block';
+            confirmPwdEl.style.borderColor = '#dc2626';
+        } else {
+            pwdMatchMsg.style.display = 'none';
+            confirmPwdEl.style.borderColor = '';
+        }
+    });
+}
+
+let isCameraOpen = false;
+let streamInstance = null;
+let validationInterval = null;
+let isFaceValid = false;
+let capturedSamples = [];
+let isSampling = false;
+let isFaceCaptured = false;
+
+const actionType = "{{ action }}";
+const video = document.getElementById('formWebcam');
+const canvas = document.getElementById('formCanvas');
+const camBox = document.getElementById('camContainerBox');
+const openCamBtn = document.getElementById('openCamBtn');
+const captureBtn = document.getElementById('captureFaceBtn');
+const badge = document.getElementById('faceStatusBadge');
+const feedbackBox = document.getElementById('faceFeedbackBox');
+const feedbackText = document.getElementById('faceFeedbackText');
+const progressWrap = document.getElementById('sampleProgressWrap');
+const progressBar = document.getElementById('sampleProgressBar');
+const progressText = document.getElementById('sampleProgressText');
+const successBox = document.getElementById('faceSuccessBox');
+
+async function toggleRegistrationCamera() {
+    if (isCameraOpen) {
+        stopCamera();
+    } else {
+        await startCamera();
+    }
+}
+
+async function startCamera() {
+    try {
+        badge.textContent = "Connecting Camera...";
+        badge.className = "badge badge-amber";
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false
+        });
+
+        video.srcObject = stream;
+        streamInstance = stream;
+        isCameraOpen = true;
+
+        camBox.style.display = 'block';
+        if (feedbackBox) feedbackBox.style.display = 'block';
+        if (captureBtn) captureBtn.style.display = 'inline-block';
+        openCamBtn.textContent = "■ Close Camera";
+        openCamBtn.className = "btn-outline";
+
+        video.play().catch(e => console.log(e));
+
+        video.onloadedmetadata = () => {
+            canvas.width = video.videoWidth || 640;
+            canvas.height = video.videoHeight || 480;
+            badge.textContent = "● Camera Live";
+            badge.className = "badge badge-green";
+            startLiveValidation();
+        };
+    } catch (err) {
+        console.error("Camera access error:", err);
+        badge.textContent = "Camera Blocked";
+        badge.className = "badge badge-red";
+        alert("Camera could not be accessed. Please check camera permissions in your browser.");
+    }
+}
+
+function stopCamera() {
+    if (streamInstance) {
+        streamInstance.getTracks().forEach(t => t.stop());
+        streamInstance = null;
+    }
+    if (validationInterval) {
+        clearInterval(validationInterval);
+        validationInterval = null;
+    }
+    isCameraOpen = false;
+    if (video) video.srcObject = null;
+    if (camBox) camBox.style.display = 'none';
+    if (openCamBtn) {
+        openCamBtn.textContent = "📷 Open Camera / Scan Face";
+        openCamBtn.className = "btn-primary";
+    }
+    if (badge) {
+        badge.textContent = isFaceCaptured ? "✓ Face Captured" : "Camera Closed";
+        badge.className = isFaceCaptured ? "badge badge-green" : "badge badge-grey";
+    }
+}
+
+function startLiveValidation() {
+    if (validationInterval) clearInterval(validationInterval);
+
+    validationInterval = setInterval(async () => {
+        if (!isCameraOpen || isSampling || video.paused || video.ended || !video.videoWidth) return;
+
+        const hiddenCanvas = document.createElement('canvas');
+        hiddenCanvas.width = video.videoWidth;
+        hiddenCanvas.height = video.videoHeight;
+        const ctx = hiddenCanvas.getContext('2d');
+        ctx.drawImage(video, 0, 0, hiddenCanvas.width, hiddenCanvas.height);
+
+        const imgB64 = hiddenCanvas.toDataURL('image/jpeg', 0.6);
+
+        try {
+            const resp = await fetch('/api/validate-face-frame', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ image: imgB64 })
+            });
+
+            const data = await resp.json();
+            drawValidationOverlay(data);
+        } catch (e) {
+            console.error("Live validation error:", e);
+        }
+    }, 350);
+}
+
+function drawValidationOverlay(data) {
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (!data.valid) {
+        isFaceValid = false;
+        if (captureBtn) captureBtn.disabled = true;
+        feedbackText.textContent = data.message || "No face detected. Please position your face in front of the camera.";
+        feedbackText.style.color = "#dc2626";
+        feedbackBox.style.background = "#fef2f2";
+        feedbackBox.style.borderColor = "#fecaca";
+        return;
+    }
+
+    isFaceValid = true;
+    if (captureBtn) captureBtn.disabled = false;
+    feedbackText.textContent = "✓ Face detected properly. Click 'Capture Face' to record.";
+    feedbackText.style.color = "#16a34a";
+    feedbackBox.style.background = "#f0fdf4";
+    feedbackBox.style.borderColor = "#bbf7d0";
+
+    if (data.box) {
+        const [x, y, w, h] = data.box;
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x, y, w, h);
+
+        ctx.fillStyle = '#10b981';
+        ctx.fillRect(x, Math.max(0, y - 24), 120, 24);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 12px Poppins, sans-serif';
+        ctx.fillText("Face Ready ✓", x + 8, Math.max(16, y - 8));
+    }
+}
+
+async function startFaceSampling() {
+    if (!isCameraOpen || !isFaceValid || isSampling) return;
+
+    isSampling = true;
+    capturedSamples = [];
+    captureBtn.disabled = true;
+    captureBtn.textContent = "Capturing...";
+    progressWrap.style.display = 'block';
+
+    const targetCount = 20;
+
+    const sampleInterval = setInterval(() => {
+        if (!isCameraOpen || video.paused || !video.videoWidth) {
+            clearInterval(sampleInterval);
+            isSampling = false;
+            return;
+        }
+
+        const hiddenCanvas = document.createElement('canvas');
+        hiddenCanvas.width = video.videoWidth;
+        hiddenCanvas.height = video.videoHeight;
+        const ctx = hiddenCanvas.getContext('2d');
+        ctx.drawImage(video, 0, 0, hiddenCanvas.width, hiddenCanvas.height);
+
+        const imgB64 = hiddenCanvas.toDataURL('image/jpeg', 0.7);
+        capturedSamples.push(imgB64);
+
+        const count = capturedSamples.length;
+        const pct = Math.round((count / targetCount) * 100);
+        progressBar.style.width = pct + '%';
+        progressText.textContent = `${count} / ${targetCount} samples captured (${pct}%)`;
+
+        if (count >= targetCount) {
+            clearInterval(sampleInterval);
+            isSampling = false;
+            isFaceCaptured = true;
+            captureBtn.textContent = "✓ Captured";
+            captureBtn.disabled = true;
+            progressWrap.style.display = 'none';
+            successBox.style.display = 'block';
+            feedbackBox.style.display = 'none';
+            stopCamera();
+        }
+    }, 120);
+}
+
+async function handleFormSubmit(e) {
+    if (actionType === 'Edit') {
+        // Normal form submission for edit
+        return true;
+    }
+
+    e.preventDefault();
+
+    const fullName = document.getElementById('full_name').value.trim();
+    const studentId = document.getElementById('student_id').value.trim();
+    const rollNo = document.getElementById('roll_number').value.trim();
+    const courseId = document.getElementById('course_id').value;
+    const email = document.getElementById('email').value.trim();
+    const phone = document.getElementById('phone').value.trim();
+    const pwdField = document.getElementById('password');
+    const confirmField = document.getElementById('confirm_password');
+    const password = pwdField ? pwdField.value.trim() : '';
+    const confirmPwd = confirmField ? confirmField.value.trim() : '';
+
+    if (!fullName || !studentId || !rollNo || !courseId) {
+        alert("Please fill in all required fields (Name, Student ID, Roll No, Course).");
+        return;
+    }
+
+    if (pwdField && (!password || password.length < 6)) {
+        alert("Password must be at least 6 characters.");
+        pwdField.focus();
+        return;
+    }
+
+    if (pwdField && password !== confirmPwd) {
+        alert("Passwords do not match! Please re-enter.");
+        confirmField.focus();
+        return;
+    }
+
+    if (!isFaceCaptured || capturedSamples.length === 0) {
+        alert("Face scan is required! Please open camera and click 'Capture Face' before registering.");
+        return;
+    }
+
+    const submitBtn = document.getElementById('submitBtn');
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Saving & Training Face Model...";
+
+    try {
+        const resp = await fetch('/api/register-student-with-face', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                full_name: fullName,
+                student_id: studentId,
+                roll_number: rollNo,
+                course_id: courseId,
+                email: email,
+                phone: phone,
+                password: password,
+                samples: capturedSamples
+            })
+        });
+
+        const data = await resp.json();
+
+        if (data.success) {
+            alert(data.message || "Student registered successfully!");
+            window.location.href = data.redirect_url || "{{ url_for('students') }}";
+        } else {
+            alert("Registration failed: " + (data.message || "Unknown error"));
+            submitBtn.disabled = false;
+            submitBtn.textContent = actionType === 'Register' ? 'Register Student' : 'Add Student';
+        }
+    } catch (err) {
+        console.error("Submission error:", err);
+        alert("Server error during registration. Please check database connection and try again.");
+        submitBtn.disabled = false;
+        submitBtn.textContent = actionType === 'Register' ? 'Register Student' : 'Add Student';
+    }
+}
+
+// Cleanup camera on page exit
+window.addEventListener('beforeunload', () => {
+    stopCamera();
+});
+</script>
+{% endblock %}

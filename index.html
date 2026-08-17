@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Intelligent Attendance System{% endblock %}
+{% block content %}
+<nav class="navbar">
+    <div class="nav-brand">
+        <svg class="brand-icon" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <linearGradient id="logoBlue" x1="0" y1="0" x2="80" y2="80">
+                    <stop offset="0%" stop-color="#3b82f6"/>
+                    <stop offset="100%" stop-color="#1e3a8a"/>
+                </linearGradient>
+            </defs>
+            <circle cx="38" cy="38" r="34" fill="none" stroke="url(#logoBlue)" stroke-width="5"/>
+            <path d="M20 14 H14 V20" fill="none" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+            <path d="M56 14 H62 V20" fill="none" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+            <path d="M20 56 H14 V50" fill="none" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="38" cy="30" r="9" fill="url(#logoBlue)"/>
+            <path d="M21 54 q17 -17 34 0 z" fill="url(#logoBlue)"/>
+            <circle cx="62" cy="56" r="15" fill="url(#logoBlue)"/>
+            <path d="M55 56 L61 62 L70 51" fill="none" stroke="white" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>INTELLIGENT ATTENDANCE SYSTEM</span>
+    </div>
+    <ul class="nav-links">
+        <li><a href="{{ url_for('index') }}">Home</a></li>
+        <li><a href="{{ url_for('register_student_route') }}">Register Student</a></li>
+        <li><a href="{{ url_for('login') }}">Login</a></li>
+    </ul>
+</nav>
+
+<section class="hero-slider">
+    <div class="slides">
+        <div class="slide active" style="background-image: linear-gradient(135deg, rgba(15,23,42,0.75), rgba(30,41,59,0.55)), url('https://d1agmp9y4cki1i.cloudfront.net/images/20230905/MicrosoftTeams-image%20(94).png');">
+            <div class="hero-overlay">
+                <h1>Smart Face Recognition Attendance</h1>
+                <p>Fast, secure, and accurate attendance tracking powered by AI</p>
+                <a href="{{ url_for('login') }}" class="btn-hero">Get Started</a>
+            </div>
+        </div>
+        <div class="slide" style="background-image: linear-gradient(135deg, rgba(15,23,42,0.75), rgba(30,41,59,0.55)), url('https://www.lystloc.com/blog/wp-content/uploads/2022/09/blog-%E2%80%93-80.png');">
+            <div class="hero-overlay">
+                <h1>No Cards. No Manual Entry.</h1>
+                <p>Attendance marked in seconds the moment a face is recognized</p>
+                <a href="{{ url_for('login') }}" class="btn-hero">Get Started</a>
+            </div>
+        </div>
+        <div class="slide" style="background-image: linear-gradient(135deg, rgba(15,23,42,0.75), rgba(30,41,59,0.55)), url('https://img.freepik.com/premium-photo/group-college-university-students-young-employees_1089503-3629.jpg');">
+            <div class="hero-overlay">
+                <h1>Real-Time Reports, Always Ready</h1>
+                <p>Track attendance trends and export records anytime</p>
+                <a href="{{ url_for('login') }}" class="btn-hero">Get Started</a>
+            </div>
+        </div>
+    </div>
+
+    <button class="slider-arrow prev" onclick="changeSlide(-1)" aria-label="Previous slide">&#10094;</button>
+    <button class="slider-arrow next" onclick="changeSlide(1)" aria-label="Next slide">&#10095;</button>
+
+    <div class="slider-dots"></div>
+</section>
+
+<section class="features">
+    <div class="feature-card">
+        <div class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M12 2C9 2 7 4 7 7v2c-1 0-2 1-2 2v7c0 1 1 2 2 2h10c1 0 2-1 2-2v-7c0-1-1-2-2-2V7c0-3-2-5-5-5z" stroke="#fbbf24" stroke-width="1.5"/>
+                <circle cx="12" cy="14" r="1.5" fill="#fbbf24"/>
+            </svg>
+        </div>
+        <h3>Secure Biometrics</h3>
+        <p>Face recognition ensures only real, verified users are marked present.</p>
+    </div>
+    <div class="feature-card">
+        <div class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M3 3v18h18" stroke="#fbbf24" stroke-width="1.5"/>
+                <path d="M7 15l4-4 3 3 5-6" stroke="#fbbf24" stroke-width="1.5"/>
+            </svg>
+        </div>
+        <h3>Real-time Reporting</h3>
+        <p>Attendance records update instantly, viewable anytime from dashboard.</p>
+    </div>
+    <div class="feature-card">
+        <div class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="7" y="2" width="10" height="20" rx="2" stroke="#fbbf24" stroke-width="1.5"/>
+                <circle cx="12" cy="18" r="0.8" fill="#fbbf24"/>
+            </svg>
+        </div>
+        <h3>Simple &amp; Fast</h3>
+        <p>Mark attendance in seconds — no cards, no manual entry needed.</p>
+    </div>
+</section>
+
+<script>
+let currentSlide = 0;
+const slides = document.querySelectorAll('.slide');
+const dotsContainer = document.querySelector('.slider-dots');
+
+slides.forEach((_, i) => {
+    const dot = document.createElement('span');
+    dot.classList.add('dot');
+    if (i === 0) dot.classList.add('active');
+    dot.onclick = () => goToSlide(i);
+    dotsContainer.appendChild(dot);
+});
+const dots = document.querySelectorAll('.dot');
+
+function showSlide(index) {
+    slides.forEach(s => s.classList.remove('active'));
+    dots.forEach(d => d.classList.remove('active'));
+    slides[index].classList.add('active');
+    dots[index].classList.add('active');
+}
+
+function changeSlide(direction) {
+    currentSlide = (currentSlide + direction + slides.length) % slides.length;
+    showSlide(currentSlide);
+}
+
+function goToSlide(index) {
+    currentSlide = index;
+    showSlide(currentSlide);
+}
+
+setInterval(() => changeSlide(1), 5000);
+</script>
+{% endblock %}

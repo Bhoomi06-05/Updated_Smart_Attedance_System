@@ -1,0 +1,296 @@
+{% extends "base.html" %}
+{% block title %}Register Face – Intelligent Attendance System{% endblock %}
+{% block content %}
+{% include '_navbar.html' %}
+
+<section class="page-section">
+    <div class="page-header">
+        <h1>Register Student Face</h1>
+        <a href="{{ url_for('students') }}" class="btn-outline">← Back to Students</a>
+    </div>
+
+    <div class="face-reg-layout">
+        <!-- Step 1: Select Student -->
+        <div class="dashboard-card" id="selectCard">
+            <h3>Step 1 — Select Student</h3>
+            <div class="form-group" style="margin-top:12px">
+                <label for="studentSelect">Choose a student to register face</label>
+                <select id="studentSelect" class="filter-search" style="width:100%;margin-top:8px">
+                    <option value="">— Select Student —</option>
+                    {% for s in students %}
+                    <option value="{{ s.id }}"
+                            data-name="{{ s.full_name }}"
+                            data-roll="{{ s.roll_number }}"
+                            data-course="{{ s.course_name }}"
+                            data-face="{{ s.face_registered }}"
+                            {% if request.args.get('student_id')|int == s.id %}selected{% endif %}>
+                        {{ s.full_name }} — {{ s.roll_number }} ({{ s.course_name }})
+                        {% if s.face_registered %} ✓ Registered{% endif %}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div id="studentInfo" class="student-info-box" style="display:none">
+                <p><strong>Name:</strong> <span id="infoName"></span></p>
+                <p><strong>Roll No:</strong> <span id="infoRoll"></span></p>
+                <p><strong>Course:</strong> <span id="infoCourse"></span></p>
+                <p id="faceWarning" class="hint-warning" style="display:none">
+                    ⚠ Face already registered. Starting camera will re-register (overwrite model).
+                </p>
+            </div>
+
+            <button id="startCameraBtn" class="btn-primary" style="margin-top:16px;display:none" onclick="startCamera()">
+                📷 Open Camera & Start Face Capture
+            </button>
+        </div>
+
+        <!-- Step 2: Camera Feed -->
+        <div class="dashboard-card" id="cameraCard" style="display:none">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+                <h3>Step 2 — Face Capture</h3>
+                <span id="captureBadge" class="badge badge-amber">Ready</span>
+            </div>
+
+            <!-- Mode Selector Buttons -->
+            <div style="display:flex;gap:8px;margin-bottom:12px">
+                <button type="button" onclick="switchRegMode('browser')" id="regModeBrowserBtn" class="btn-primary btn-sm">
+                    📷 Browser Webcam
+                </button>
+                <button type="button" onclick="switchRegMode('server')" id="regModeServerBtn" class="btn-outline btn-sm">
+                    🎥 Server OpenCV Feed
+                </button>
+            </div>
+
+            <p class="hint">Keep your face centered inside the frame. Stay still while samples are captured.</p>
+
+            <div class="camera-container" style="position:relative;background:#0f172a;border-radius:12px;overflow:hidden;min-height:360px">
+                <video id="regWebcam" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;display:block"></video>
+                <img id="regServerImg" src="" alt="Server Camera Feed" style="width:100%;height:100%;object-fit:cover;display:none">
+                
+                <div class="camera-overlay">
+                    <div class="camera-frame"></div>
+                </div>
+            </div>
+
+            <!-- Progress Bar -->
+            <div class="progress-bar-wrap" style="margin-top:16px;height:12px">
+                <div class="progress-bar-fill" id="captureProgress" style="width:0%"></div>
+            </div>
+            <p id="captureStatus" style="text-align:center;margin-top:8px;color:#64748b;font-size:14px;font-weight:500">
+                0 / 50 samples captured
+            </p>
+
+            <div id="doneMessage" style="display:none;text-align:center;margin-top:16px">
+                <div class="success-icon">✓</div>
+                <h3 style="color:#16a34a">Face Registered Successfully!</h3>
+                <p style="color:#64748b;font-size:14px;margin-top:4px">Model trained and saved. This student can now be recognized for attendance.</p>
+                <div style="display:flex;gap:10px;justify-content:center;margin-top:16px">
+                    <a href="{{ url_for('students') }}" class="btn-primary">View Students</a>
+                    <a href="{{ url_for('mark_attendance_page') }}" class="btn-outline">Go to Attendance</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Instructions Card -->
+    <div class="dashboard-card" style="margin-top:20px">
+        <h3>Face Registration Guidelines</h3>
+        <ul class="instruction-list">
+            <li>Ensure proper lighting on your face. Avoid dark shadows or strong backlight.</li>
+            <li>Only <strong>one person</strong> should be visible in the camera frame.</li>
+            <li>The system will automatically collect 50 face samples and train an AI face model.</li>
+            <li>Slightly move/turn your head gently for 360° coverage.</li>
+        </ul>
+    </div>
+</section>
+
+<script>
+let currentStudentId = null;
+let streamInstance = null;
+let captureInterval = null;
+let isCapturing = false;
+let regMode = 'browser';
+
+window.addEventListener('DOMContentLoaded', () => {
+    const sel = document.getElementById('studentSelect');
+    if (sel.value) onStudentChange(sel);
+});
+
+document.getElementById('studentSelect').addEventListener('change', function() {
+    onStudentChange(this);
+});
+
+function onStudentChange(sel) {
+    const opt = sel.options[sel.selectedIndex];
+    const sid = sel.value;
+    if (!sid) {
+        document.getElementById('studentInfo').style.display = 'none';
+        document.getElementById('startCameraBtn').style.display = 'none';
+        return;
+    }
+    currentStudentId = sid;
+    document.getElementById('infoName').textContent   = opt.dataset.name;
+    document.getElementById('infoRoll').textContent   = opt.dataset.roll;
+    document.getElementById('infoCourse').textContent = opt.dataset.course;
+    document.getElementById('studentInfo').style.display = 'block';
+    document.getElementById('startCameraBtn').style.display = 'block';
+
+    const warn = document.getElementById('faceWarning');
+    warn.style.display = opt.dataset.face === '1' ? 'block' : 'none';
+}
+
+function switchRegMode(mode) {
+    regMode = mode;
+    document.getElementById('regModeBrowserBtn').className = mode === 'browser' ? 'btn-primary btn-sm' : 'btn-outline btn-sm';
+    document.getElementById('regModeServerBtn').className = mode === 'server' ? 'btn-primary btn-sm' : 'btn-outline btn-sm';
+
+    if (document.getElementById('cameraCard').style.display !== 'none') {
+        startCamera();
+    }
+}
+
+async function startCamera() {
+    if (!currentStudentId) return;
+
+    document.getElementById('cameraCard').style.display = 'block';
+    document.getElementById('startCameraBtn').disabled = true;
+
+    await fetch(`/api/reset-registration/${currentStudentId}`, { method: 'POST' });
+
+    if (regMode === 'browser') {
+        initBrowserRegCamera();
+    } else {
+        initServerRegCamera();
+    }
+}
+
+async function initBrowserRegCamera() {
+    const video = document.getElementById('regWebcam');
+    const img = document.getElementById('regServerImg');
+    const badge = document.getElementById('captureBadge');
+
+    img.style.display = 'none';
+    img.src = '';
+    video.style.display = 'block';
+
+    try {
+        badge.textContent = "Connecting Browser Camera...";
+        badge.className = "badge badge-amber";
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false
+        });
+
+        video.srcObject = stream;
+        streamInstance = stream;
+
+        video.play().catch(e => console.log(e));
+
+        video.onloadedmetadata = () => {
+            badge.textContent = "● Live Capturing...";
+            badge.className = "badge badge-green";
+            startAutoCapture();
+        };
+    } catch (err) {
+        console.error("Camera error:", err);
+        switchRegMode('server');
+    }
+}
+
+function initServerRegCamera() {
+    const video = document.getElementById('regWebcam');
+    const img = document.getElementById('regServerImg');
+    const badge = document.getElementById('captureBadge');
+
+    if (streamInstance) {
+        streamInstance.getTracks().forEach(t => t.stop());
+    }
+    if (captureInterval) clearInterval(captureInterval);
+
+    video.style.display = 'none';
+    img.style.display = 'block';
+    img.src = `/video-feed/register/${currentStudentId}?t=${Date.now()}`;
+
+    badge.textContent = "● OpenCV Server Feed";
+    badge.className = "badge badge-green";
+
+    // Poll status for server feed
+    captureInterval = setInterval(async () => {
+        try {
+            const r = await fetch(`/api/registration-status/${currentStudentId}`);
+            const data = await r.json();
+            if (data.done) {
+                clearInterval(captureInterval);
+                document.getElementById('doneMessage').style.display = 'block';
+                document.getElementById('captureStatus').textContent = data.message || "Registration Complete!";
+                document.getElementById('captureProgress').style.width = '100%';
+            }
+        } catch(e) {}
+    }, 1500);
+}
+
+function startAutoCapture() {
+    const video = document.getElementById('regWebcam');
+    const progressBar = document.getElementById('captureProgress');
+    const statusText = document.getElementById('captureStatus');
+    const badge = document.getElementById('captureBadge');
+
+    if (captureInterval) clearInterval(captureInterval);
+
+    captureInterval = setInterval(async () => {
+        if (isCapturing || video.paused || video.ended || !video.videoWidth) return;
+
+        isCapturing = true;
+
+        const hiddenCanvas = document.createElement('canvas');
+        hiddenCanvas.width = video.videoWidth;
+        hiddenCanvas.height = video.videoHeight;
+        const ctx = hiddenCanvas.getContext('2d');
+        ctx.drawImage(video, 0, 0, hiddenCanvas.width, hiddenCanvas.height);
+
+        const imageB64 = hiddenCanvas.toDataURL('image/jpeg', 0.7);
+
+        try {
+            const resp = await fetch('/api/register-face-sample', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    student_id: currentStudentId,
+                    image: imageB64
+                })
+            });
+
+            const data = await resp.json();
+
+            if (data.success) {
+                const count = data.count || 0;
+                const total = data.total || 50;
+                const pct = Math.min(100, Math.round((count / total) * 100));
+
+                progressBar.style.width = pct + '%';
+                statusText.textContent = `${count} / ${total} samples captured (${pct}%)`;
+
+                if (data.completed) {
+                    clearInterval(captureInterval);
+                    if (streamInstance) {
+                        streamInstance.getTracks().forEach(t => t.stop());
+                    }
+                    badge.textContent = "✓ Completed";
+                    badge.className = "badge badge-green";
+                    document.getElementById('doneMessage').style.display = 'block';
+                    statusText.textContent = "Registration Complete! AI Model trained.";
+                }
+            } else {
+                statusText.textContent = data.message || "Aligning face...";
+            }
+        } catch (e) {
+            console.error("Sample send error:", e);
+        } finally {
+            isCapturing = false;
+        }
+    }, 250);
+}
+</script>
+{% endblock %}

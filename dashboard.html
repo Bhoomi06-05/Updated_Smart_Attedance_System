@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% block title %}Dashboard – Intelligent Attendance System{% endblock %}
+{% block content %}
+{% include '_navbar.html' %}
+
+<section class="dashboard-wrapper">
+    <div class="dashboard-header">
+        <div>
+            <h1>Welcome back, {{ username }}</h1>
+            <p>Here's what's happening with your attendance today.</p>
+        </div>
+        <div class="dashboard-header-actions">
+            <a href="{{ url_for('mark_attendance_page') }}" class="btn-primary">▶ Start Attendance</a>
+            <a href="{{ url_for('attendance_report') }}" class="btn-outline">📊 View Reports</a>
+        </div>
+    </div>
+
+    <!-- Stats Row -->
+    <div class="dashboard-stats">
+        <div class="stat-card">
+            <span class="stat-label">Total Students</span>
+            <span class="stat-value" id="statTotal">{{ stats.total_students }}</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Total Courses</span>
+            <span class="stat-value stat-amber" id="statCourses">{{ stats.total_courses }}</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Present Today</span>
+            <span class="stat-value stat-green" id="statPresent">{{ stats.present_today }}</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Overall Attendance %</span>
+            <span class="stat-value stat-amber" id="statPercent">{{ stats.overall_pct }}%</span>
+        </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="dashboard-grid">
+        <div class="dashboard-card chart-card">
+            <h3>Attendance Trend (Last 7 Days)</h3>
+            <canvas id="trendChart" height="180"></canvas>
+        </div>
+        <div class="dashboard-card chart-card">
+            <h3>Course-wise Attendance</h3>
+            <canvas id="courseChart" height="180"></canvas>
+        </div>
+    </div>
+
+    <!-- Quick Actions + Recent Activity -->
+    <div class="dashboard-grid dashboard-grid-single">
+        <div class="dashboard-card">
+            <h3>Quick Actions</h3>
+            <div class="quick-actions">
+                <a href="{{ url_for('mark_attendance_page') }}" class="quick-action-btn">▶ Mark Attendance</a>
+                <a href="{{ url_for('register_face') }}" class="quick-action-btn quick-action-outline">📷 Register Face</a>
+                <a href="{{ url_for('add_student_route') }}" class="quick-action-btn quick-action-outline">➕ Add Student</a>
+                <a href="{{ url_for('attendance_report') }}" class="quick-action-btn quick-action-outline">📊 Reports</a>
+                {% if role == 'admin' %}
+                <a href="{{ url_for('add_course_route') }}" class="quick-action-btn quick-action-outline">📚 Add Course</a>
+                <a href="{{ url_for('staff') }}" class="quick-action-btn quick-action-outline">👥 Manage Staff</a>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="dashboard-card">
+            <h3>Recent Attendance</h3>
+            <table class="dashboard-table">
+                <thead>
+                    <tr>
+                        <th>Student</th>
+                        <th>Course</th>
+                        <th>Date</th>
+                        <th>Time</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if recent %}
+                        {% for rec in recent %}
+                        <tr>
+                            <td>
+                                <strong>{{ rec.full_name }}</strong><br>
+                                <small style="color:#94a3b8">{{ rec.roll_number }}</small>
+                            </td>
+                            <td>{{ rec.course_name }}</td>
+                            <td>{{ rec.attendance_date }}</td>
+                            <td>{{ rec.attendance_time }}</td>
+                            <td><span class="badge badge-{{ rec.status|lower }}">{{ rec.status }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="5" class="table-empty">No attendance records yet. <a href="{{ url_for('mark_attendance_page') }}">Start marking attendance →</a></td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<!-- Data JSON payloads for Chart.js to avoid inline JS Jinja syntax errors in editor -->
+<script id="trend-data" type="application/json">{{ stats.trend | tojson | safe }}</script>
+<script id="course-data" type="application/json">{{ stats.course_stats | tojson | safe }}</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // 1. Trend Chart
+    let trendData = [];
+    try {
+        const raw = document.getElementById('trend-data').textContent;
+        trendData = JSON.parse(raw || '[]');
+    } catch (e) {
+        trendData = [];
+    }
+
+    let trendLabels = [];
+    let trendValues = [];
+
+    if (trendData && trendData.length > 0) {
+        trendLabels = trendData.map(function(d) {
+            const dt = new Date(d.attendance_date);
+            return dt.toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric' });
+        });
+        trendValues = trendData.map(function(d) { return d.present_count; });
+    } else {
+        for (let i = 6; i >= 0; i--) {
+            const d = new Date();
+            d.setDate(d.getDate() - i);
+            trendLabels.push(d.toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric' }));
+            trendValues.push(0);
+        }
+    }
+
+    const trendEl = document.getElementById('trendChart');
+    if (trendEl) {
+        const trendCtx = trendEl.getContext('2d');
+        new Chart(trendCtx, {
+            type: 'line',
+            data: {
+                labels: trendLabels,
+                datasets: [{
+                    label: 'Students Present',
+                    data: trendValues,
+                    borderColor: '#f59e0b',
+                    backgroundColor: 'rgba(245,158,11,0.12)',
+                    tension: 0.35,
+                    fill: true,
+                    pointBackgroundColor: '#f59e0b',
+                    pointRadius: 5
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, ticks: { stepSize: 1 } }
+                }
+            }
+        });
+    }
+
+    // 2. Course-wise Chart
+    let courseData = [];
+    try {
+        const rawC = document.getElementById('course-data').textContent;
+        courseData = JSON.parse(rawC || '[]');
+    } catch (e) {
+        courseData = [];
+    }
+
+    const courseEl = document.getElementById('courseChart');
+    if (courseEl) {
+        const courseCtx = courseEl.getContext('2d');
+        new Chart(courseCtx, {
+            type: 'bar',
+            data: {
+                labels: courseData.map(function(c) { return c.course_name; }),
+                datasets: [
+                    {
+                        label: 'Present',
+                        data: courseData.map(function(c) { return c.present || 0; }),
+                        backgroundColor: '#f59e0b',
+                        borderRadius: 4
+                    },
+                    {
+                        label: 'Total Recorded',
+                        data: courseData.map(function(c) { return c.total || 0; }),
+                        backgroundColor: '#e2e8f0',
+                        borderRadius: 4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 12 } } } },
+                scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Add Staff – Intelligent Attendance System{% endblock %}
+{% block content %}
+{% include '_navbar.html' %}
+
+<section class="page-section">
+    <div class="page-header">
+        <h1>Add New Staff</h1>
+        <a href="{{ url_for('staff') }}" class="btn-outline">← Back to Staff</a>
+    </div>
+
+    <div class="form-card">
+        <form method="POST" action="{{ url_for('register') }}" novalidate>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="full_name">Full Name <span class="req">*</span></label>
+                    <input type="text" id="full_name" name="full_name" placeholder="e.g. Priya Sharma" required>
+                </div>
+                <div class="form-group">
+                    <label for="username">Username <span class="req">*</span></label>
+                    <input type="text" id="username" name="username" placeholder="e.g. priya.sharma" required>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="password">Password <span class="req">*</span></label>
+                    <input type="password" id="password" name="password" placeholder="Minimum 6 characters" required>
+                </div>
+                <div class="form-group">
+                    <label for="role">Role <span class="req">*</span></label>
+                    <select id="role" name="role">
+                        <option value="staff">Staff</option>
+                        <option value="admin">Admin</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" name="email" placeholder="e.g. priya@example.com">
+                </div>
+                <div class="form-group">
+                    <label for="phone">Phone</label>
+                    <input type="text" id="phone" name="phone" placeholder="e.g. +91 98765 43210">
+                </div>
+            </div>
+
+            {% if courses %}
+            <div class="form-group">
+                <label>Assign Courses</label>
+                <div class="checkbox-grid">
+                    {% for course in courses %}
+                    <label class="checkbox-item">
+                        <input type="checkbox" name="course_ids" value="{{ course.id }}">
+                        <span>{{ course.course_name }} <small>({{ course.course_code }})</small></span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="form-actions">
+                <button type="submit" class="btn-primary">Create Staff Account</button>
+                <a href="{{ url_for('staff') }}" class="btn-outline">Cancel</a>
+            </div>
+        </form>
+    </div>
+</section>
+{% endblock %}

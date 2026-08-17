@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Login – Intelligent Attendance System{% endblock %}
+{% block content %}
+<nav class="navbar">
+    <div class="nav-brand">
+        <svg class="brand-icon" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <linearGradient id="logoBlueLgn" x1="0" y1="0" x2="80" y2="80">
+                    <stop offset="0%" stop-color="#3b82f6"/>
+                    <stop offset="100%" stop-color="#1e3a8a"/>
+                </linearGradient>
+            </defs>
+            <circle cx="38" cy="38" r="34" fill="none" stroke="url(#logoBlueLgn)" stroke-width="5"/>
+            <path d="M20 14 H14 V20" fill="none" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+            <path d="M56 14 H62 V20" fill="none" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+            <path d="M20 56 H14 V50" fill="none" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="38" cy="30" r="9" fill="url(#logoBlueLgn)"/>
+            <path d="M21 54 q17 -17 34 0 z" fill="url(#logoBlueLgn)"/>
+            <circle cx="62" cy="56" r="15" fill="url(#logoBlueLgn)"/>
+            <path d="M55 56 L61 62 L70 51" fill="none" stroke="white" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>INTELLIGENT ATTENDANCE SYSTEM</span>
+    </div>
+    <ul class="nav-links">
+        <li><a href="{{ url_for('index') }}">Home</a></li>
+        <li><a href="{{ url_for('register_student_route') }}">Register Student</a></li>
+        <li><a href="{{ url_for('login') }}" class="active">Login</a></li>
+    </ul>
+</nav>
+
+<section class="login-section">
+    <div class="login-box">
+        <div class="login-icon">
+            <svg viewBox="0 0 24 24" fill="none" width="40" height="40">
+                <circle cx="12" cy="8" r="4" stroke="#fbbf24" stroke-width="1.8"/>
+                <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+        </div>
+        <h2>Welcome Back</h2>
+        <p class="subtitle">Login to continue to your dashboard</p>
+
+        <form method="POST" action="{{ url_for('login') }}" novalidate>
+            <div class="form-group">
+                <label for="username">Username</label>
+                <input type="text" id="username" name="username" placeholder="Enter your username" required autofocus autocomplete="username">
+            </div>
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" placeholder="Enter your password" required autocomplete="current-password">
+            </div>
+            <button type="submit" class="btn-hero btn-full">Login</button>
+        </form>
+
+        <div style="margin-top:20px;padding-top:16px;border-top:1px solid #e2e8f0;text-align:center">
+            <p style="font-size:14px;color:#64748b;margin-bottom:8px">
+                New Student? 
+                <a href="{{ url_for('register_student_route') }}" style="color:#2563eb;font-weight:600;text-decoration:none">
+                    Register with Face Scan →
+                </a>
+            </p>
+            <p class="register-link" style="margin-top:6px;font-size:12px;color:#94a3b8">
+                Default admin: <strong>admin</strong> / <strong>admin123</strong>
+            </p>
+        </div>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Students – Intelligent Attendance System{% endblock %}
+{% block content %}
+{% include '_navbar.html' %}
+
+<section class="page-section">
+    <div class="page-header">
+        <h1>Students</h1>
+        <a href="{{ url_for('add_student_route') }}" class="btn-primary">+ Add Student</a>
+    </div>
+
+    <!-- Filters -->
+    <form method="GET" class="filter-bar">
+        <select name="course_id" id="filterCourse" onchange="this.form.submit()">
+            <option value="">All Courses</option>
+            {% for course in courses %}
+            <option value="{{ course.id }}" {% if selected_course == course.id %}selected{% endif %}>
+                {{ course.course_name }}
+            </option>
+            {% endfor %}
+        </select>
+        <input type="text" name="search" id="searchInput" value="{{ search }}"
+               placeholder="Search by name, roll no, ID..." class="filter-search">
+        <button type="submit" class="btn-primary">Search</button>
+        {% if search or selected_course %}
+        <a href="{{ url_for('students') }}" class="btn-outline">Clear</a>
+        {% endif %}
+    </form>
+
+    {% if students %}
+    <div class="table-card">
+        <p class="table-count">Showing {{ students|length }} student(s)</p>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Student ID</th>
+                    <th>Name</th>
+                    <th>Roll Number</th>
+                    <th>Course</th>
+                    <th>Email</th>
+                    <th>Face</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in students %}
+                <tr>
+                    <td>{{ loop.index }}</td>
+                    <td><span class="badge badge-blue">{{ s.student_id }}</span></td>
+                    <td>
+                        <a href="{{ url_for('student_detail', student_db_id=s.id) }}" class="link-primary">
+                            <strong>{{ s.full_name }}</strong>
+                        </a>
+                    </td>
+                    <td>{{ s.roll_number }}</td>
+                    <td>{{ s.course_name }}</td>
+                    <td>{{ s.email or '—' }}</td>
+                    <td>
+                        {% if s.face_registered %}
+                        <span class="badge badge-green">✓ Registered</span>
+                        {% else %}
+                        <span class="badge badge-grey">Not Registered</span>
+                        {% endif %}
+                    </td>
+                    <td class="action-cell">
+                        <a href="{{ url_for('student_detail', student_db_id=s.id) }}" class="btn-sm btn-outline">View</a>
+                        <a href="{{ url_for('edit_student', student_db_id=s.id) }}" class="btn-sm btn-outline">Edit</a>
+                        <a href="{{ url_for('register_face') }}?student_id={{ s.id }}" class="btn-sm btn-outline">Face</a>
+                        <form method="POST" action="{{ url_for('delete_student_route', student_db_id=s.id) }}" style="display:inline" onsubmit="return confirm('Delete student {{ s.full_name }}?')">
+                            <button type="submit" class="btn-sm btn-danger">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <p>No students found{% if search %} matching "{{ search }}"{% endif %}.</p>
+        <a href="{{ url_for('add_student_route') }}" class="btn-primary">Add a Student</a>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,401 @@
+{% extends "base.html" %}
+{% block title %}Mark Attendance – Intelligent Attendance System{% endblock %}
+{% block content %}
+{% include '_navbar.html' %}
+
+<section class="page-section">
+    <div class="page-header">
+        <h1>Mark Attendance</h1>
+        {% if selected_course %}
+        <a href="{{ url_for('mark_attendance_page') }}" class="btn-outline">← Change Course</a>
+        {% endif %}
+    </div>
+
+    {% if not selected_course_id %}
+    <!-- Step 1: Select Course -->
+    <div class="face-reg-layout" style="grid-template-columns:1fr">
+        <div class="dashboard-card">
+            <h3>Step 1 — Select Course</h3>
+            <p class="hint">Choose the course for which you want to mark attendance today.</p>
+
+            {% if courses %}
+            <form method="GET" action="{{ url_for('mark_attendance_page') }}" style="margin-top:16px">
+                <div class="form-group">
+                    <label for="courseSelect">Select Course</label>
+                    <select id="courseSelect" name="course_id" class="filter-search" style="width:100%;margin-top:8px" required>
+                        <option value="">— Select Course —</option>
+                        {% for course in courses %}
+                        <option value="{{ course.id }}">
+                            {{ course.course_name }} ({{ course.course_code }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button type="submit" class="btn-primary" style="margin-top:12px">
+                    Start Attendance →
+                </button>
+            </form>
+            {% else %}
+            <div class="empty-state">
+                <p>No courses found.</p>
+                <a href="{{ url_for('courses') }}" class="btn-outline">View Courses</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    {% else %}
+    <!-- Step 2: Camera & Face Recognition -->
+    <div class="attendance-layout">
+        <!-- Session Info & Marked Table -->
+        <div class="dashboard-card attendance-info-card">
+            <h3>Session Details</h3>
+            <table class="info-table">
+                <tr><td class="info-label">Course</td><td><strong>{{ selected_course.course_name }}</strong></td></tr>
+                <tr><td class="info-label">Code</td><td><span class="badge badge-blue">{{ selected_course.course_code }}</span></td></tr>
+                <tr><td class="info-label">Date</td><td id="liveDate">—</td></tr>
+                <tr><td class="info-label">Time</td><td id="liveTime">—</td></tr>
+            </table>
+
+            <div style="margin-top:24px">
+                <h4 style="color:#64748b;font-size:13px;margin-bottom:12px;letter-spacing:0.5px">MARKED TODAY (<span id="markedCount">0</span>)</h4>
+                <div id="markedList" class="marked-list">
+                    <p class="hint" id="noMarkedHint">Students recognized by camera will appear here automatically.</p>
+                </div>
+            </div>
+
+            <div style="margin-top:24px">
+                <a href="{{ url_for('attendance_report', course_id=selected_course_id) }}" class="btn-outline btn-full">
+                    📊 View Full Report
+                </a>
+            </div>
+        </div>
+
+        <!-- Camera Container -->
+        <div class="dashboard-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+                <h3>Live Camera</h3>
+                <span id="cameraStatusBadge" class="badge badge-amber">Camera Off</span>
+            </div>
+
+            <!-- Mode Selector Buttons -->
+            <div style="display:flex;gap:8px;margin-bottom:14px">
+                <button type="button" onclick="switchCameraMode('browser')" id="modeBrowserBtn" class="btn-primary btn-sm">
+                    📷 Browser Webcam
+                </button>
+                <button type="button" onclick="switchCameraMode('server')" id="modeServerBtn" class="btn-outline btn-sm">
+                    🎥 Server OpenCV Feed
+                </button>
+            </div>
+
+            <p class="hint">Face the camera. The system detects faces, verifies course enrollment, and marks attendance in real-time.</p>
+
+            <div class="camera-container" id="cameraBox" style="position:relative;background:#0f172a;border-radius:12px;overflow:hidden;min-height:380px;display:flex;align-items:center;justify-content:center">
+                <!-- Browser HTML5 Video Stream -->
+                <video id="webcamVideo" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;display:block"></video>
+                <!-- Canvas Overlay for AI Bounding Boxes -->
+                <canvas id="overlayCanvas" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none"></canvas>
+
+                <!-- Server OpenCV MJPEG Stream (hidden by default) -->
+                <img id="serverMjpegFeed" src="" alt="Server Camera Feed" style="width:100%;height:100%;object-fit:cover;display:none">
+
+                <!-- Start Overlay prompt if camera requires click -->
+                <div id="cameraPrompt" style="position:absolute;inset:0;background:rgba(15,23,42,0.85);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:20px">
+                    <div style="font-size:42px;margin-bottom:10px">📷</div>
+                    <h3 style="margin-bottom:8px">Ready to Mark Attendance</h3>
+                    <p style="color:#94a3b8;font-size:14px;max-width:320px;margin-bottom:16px">Click below to open camera and start face recognition.</p>
+                    <button type="button" onclick="startCameraNow()" class="btn-primary">▶ Open Camera Now</button>
+                </div>
+            </div>
+
+            <div id="scanFeedback" class="student-info-box" style="display:none;margin-top:14px;background:#f0fdf4;border-color:#bbf7d0">
+                <p id="scanFeedbackText" style="font-weight:600;color:#166534">Student Marked Present!</p>
+            </div>
+
+            <div style="margin-top:16px;display:flex;gap:10px;justify-content:center">
+                <button type="button" onclick="toggleCamera()" class="btn-danger" id="cameraToggleBtn">■ Stop Camera</button>
+                <a href="{{ url_for('mark_attendance_page') }}" class="btn-outline">Finish Session</a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</section>
+
+{% if selected_course_id %}
+<script>
+// Live clock
+function updateClock() {
+    const now = new Date();
+    const d = document.getElementById('liveDate');
+    const t = document.getElementById('liveTime');
+    if (d) d.textContent = now.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'});
+    if (t) t.textContent = now.toLocaleTimeString('en-IN');
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+const video = document.getElementById('webcamVideo');
+const canvas = document.getElementById('overlayCanvas');
+const mjpegImg = document.getElementById('serverMjpegFeed');
+const cameraPrompt = document.getElementById('cameraPrompt');
+const cameraBadge = document.getElementById('cameraStatusBadge');
+const scanFeedback = document.getElementById('scanFeedback');
+const scanFeedbackText = document.getElementById('scanFeedbackText');
+const markedList = document.getElementById('markedList');
+const noMarkedHint = document.getElementById('noMarkedHint');
+const markedCount = document.getElementById('markedCount');
+const toggleBtn = document.getElementById('cameraToggleBtn');
+
+let currentMode = 'browser'; // 'browser' or 'server'
+let isCameraRunning = false;
+let streamInstance = null;
+let processingLoop = null;
+let isProcessingFrame = false;
+const markedStudentsSet = new Set();
+
+function startCameraNow() {
+    cameraPrompt.style.display = 'none';
+    if (currentMode === 'browser') {
+        initBrowserWebcam();
+    } else {
+        initServerWebcam();
+    }
+}
+
+function switchCameraMode(mode) {
+    currentMode = mode;
+    document.getElementById('modeBrowserBtn').className = mode === 'browser' ? 'btn-primary btn-sm' : 'btn-outline btn-sm';
+    document.getElementById('modeServerBtn').className = mode === 'server' ? 'btn-primary btn-sm' : 'btn-outline btn-sm';
+    
+    stopCamera();
+    cameraPrompt.style.display = 'none';
+    if (mode === 'browser') {
+        initBrowserWebcam();
+    } else {
+        initServerWebcam();
+    }
+}
+
+// 1. Browser HTML5 Webcam
+async function initBrowserWebcam() {
+    mjpegImg.style.display = 'none';
+    mjpegImg.src = '';
+    video.style.display = 'block';
+    canvas.style.display = 'block';
+
+    try {
+        cameraBadge.textContent = "Requesting Permission...";
+        cameraBadge.className = "badge badge-amber";
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false
+        });
+
+        video.srcObject = stream;
+        streamInstance = stream;
+        isCameraRunning = true;
+
+        video.play().catch(e => console.log("Play error:", e));
+
+        video.onloadedmetadata = () => {
+            canvas.width = video.videoWidth || 640;
+            canvas.height = video.videoHeight || 480;
+            cameraBadge.textContent = "● Live Browser Webcam";
+            cameraBadge.className = "badge badge-green";
+            toggleBtn.textContent = "■ Stop Camera";
+            toggleBtn.disabled = false;
+            startProcessingFrames();
+        };
+    } catch (err) {
+        console.error("Camera access error:", err);
+        cameraBadge.textContent = "Camera could not be accessed. Please check camera permissions.";
+        cameraBadge.className = "badge badge-red";
+        alert("Camera could not be accessed. Please check camera permissions.");
+        switchCameraMode('server');
+    }
+}
+
+// 2. Server OpenCV Stream
+function initServerWebcam() {
+    if (streamInstance) {
+        streamInstance.getTracks().forEach(t => t.stop());
+    }
+    clearInterval(processingLoop);
+    video.style.display = 'none';
+    canvas.style.display = 'none';
+    video.srcObject = null;
+
+    mjpegImg.style.display = 'block';
+    mjpegImg.src = `/video-feed/attendance/{{ selected_course_id }}?t=${Date.now()}`;
+    
+    cameraBadge.textContent = "● Server OpenCV Stream";
+    cameraBadge.className = "badge badge-green";
+    toggleBtn.textContent = "■ Stop Camera";
+    toggleBtn.disabled = false;
+    isCameraRunning = true;
+
+    // Refresh marked list periodically
+    if (processingLoop) clearInterval(processingLoop);
+    processingLoop = setInterval(fetchRecentMarked, 3000);
+}
+
+function startProcessingFrames() {
+    if (processingLoop) clearInterval(processingLoop);
+    processingLoop = setInterval(captureAndRecognize, 300);
+}
+
+async function captureAndRecognize() {
+    if (!isCameraRunning || isProcessingFrame || video.paused || video.ended || !video.videoWidth) return;
+
+    isProcessingFrame = true;
+
+    const hiddenCanvas = document.createElement('canvas');
+    hiddenCanvas.width = video.videoWidth;
+    hiddenCanvas.height = video.videoHeight;
+    const hCtx = hiddenCanvas.getContext('2d');
+    hCtx.drawImage(video, 0, 0, hiddenCanvas.width, hiddenCanvas.height);
+
+    const imageB64 = hiddenCanvas.toDataURL('image/jpeg', 0.7);
+
+    try {
+        const response = await fetch('/api/process-attendance-frame', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                image: imageB64,
+                course_id: {{ selected_course_id }}
+            })
+        });
+
+        const data = await response.json();
+        drawDetections(data.faces || [], data.global_message || "");
+    } catch (e) {
+        console.error("Frame recognition error:", e);
+    } finally {
+        isProcessingFrame = false;
+    }
+}
+
+function drawDetections(faces, globalMessage) {
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (globalMessage && faces.length === 0) {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+        ctx.fillRect(16, 16, Math.min(canvas.width - 32, 400), 32);
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = '13px Poppins, sans-serif';
+        ctx.fillText(globalMessage, 28, 37);
+    }
+
+    faces.forEach(f => {
+        const [x, y, w, h] = f.box;
+        const color = f.color || '#fbbf24';
+
+        // Bounding Box
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x, y, w, h);
+
+        // Header Banner (Name)
+        const tagText = (f.name && f.name !== 'Unknown Face') ? `Name: ${f.name}` : 'Unknown Face';
+        ctx.font = 'bold 13px Poppins, sans-serif';
+        const textWidth = ctx.measureText(tagText).width;
+
+        ctx.fillStyle = color;
+        ctx.fillRect(x - 1, Math.max(0, y - 28), Math.max(textWidth + 18, 140), 26);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(tagText, x + 8, Math.max(18, y - 10));
+
+        // Sub Message Banner (Attendance Status)
+        if (f.message) {
+            ctx.font = '12px Poppins, sans-serif';
+            const msgWidth = ctx.measureText(f.message).width;
+            const bannerWidth = Math.max(w, msgWidth + 20);
+
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+            ctx.fillRect(x, y + h + 4, bannerWidth, 26);
+
+            ctx.fillStyle = color;
+            ctx.fillText(f.message, x + 8, y + h + 21);
+        }
+
+        if (f.status === 'marked' && f.student_id && !markedStudentsSet.has(f.student_id)) {
+            markedStudentsSet.add(f.student_id);
+            addStudentToMarkedList(f);
+            showToast(`✓ Welcome ${f.name}! Attendance Marked Successfully`);
+        } else if (f.status === 'duplicate' && f.student_id && !markedStudentsSet.has(f.student_id)) {
+            markedStudentsSet.add(f.student_id);
+            addStudentToMarkedList(f);
+        }
+    });
+}
+
+function addStudentToMarkedList(student) {
+    if (noMarkedHint) noMarkedHint.style.display = 'none';
+    markedCount.textContent = markedStudentsSet.size;
+
+    const div = document.createElement('div');
+    div.className = 'student-info-box';
+    div.style.padding = '8px 12px';
+    div.style.marginTop = '6px';
+    div.style.fontSize = '13px';
+    div.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+                <strong>${student.name}</strong> <span style="color:#64748b">(${student.roll})</span>
+            </div>
+            <span class="badge badge-green">Present</span>
+        </div>
+    `;
+    markedList.prepend(div);
+}
+
+async function fetchRecentMarked() {
+    try {
+        const r = await fetch('/attendance-report?course_id={{ selected_course_id }}&export=no');
+        // keep session sync
+    } catch(e){}
+}
+
+function showToast(text) {
+    scanFeedbackText.textContent = text;
+    scanFeedback.style.display = 'block';
+    setTimeout(() => { scanFeedback.style.display = 'none'; }, 4000);
+}
+
+function stopCamera() {
+    if (streamInstance) {
+        streamInstance.getTracks().forEach(t => t.stop());
+    }
+    if (processingLoop) clearInterval(processingLoop);
+    isCameraRunning = false;
+
+    video.pause();
+    mjpegImg.src = '';
+    mjpegImg.style.display = 'none';
+
+    cameraBadge.textContent = "Camera Off";
+    cameraBadge.className = "badge badge-grey";
+
+    toggleBtn.textContent = "▶ Open Camera";
+    cameraPrompt.style.display = 'flex';
+}
+
+function toggleCamera() {
+    if (isCameraRunning) {
+        stopCamera();
+    } else {
+        startCameraNow();
+    }
+}
+
+// Auto start browser camera on load
+window.addEventListener('DOMContentLoaded', () => {
+    startCameraNow();
+});
+</script>
+{% endif %}
+{% endblock %}
